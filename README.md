@@ -1,75 +1,187 @@
-# React + TypeScript + Vite
+# Daymark — Personal Task Board
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A responsive Kanban task board built with React, TypeScript, and Supabase.
+Each visitor receives an anonymous guest account with a private task board.
 
-Currently, two official plugins are available:
+## Live demo
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+https://task-board-assessment-ashen.vercel.app/
 
-## React Compiler
+## Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Four columns: To Do, In Progress, In Review, and Done.
+- Drag tasks between columns to change their status.
+- Create, edit, and delete tasks.
+- Task descriptions, priorities, and optional due dates.
+- Search by title and filter by priority.
+- Due-today, due-soon, and overdue indicators.
+- Total, completed, and overdue counts with a completion percentage.
+- Anonymous authentication with persistent browser sessions.
+- Database-enforced ownership using Supabase Row Level Security.
+- Loading, empty, saving, and error states.
+- Optimistic status updates with rollback when saving fails.
+- Responsive layout with horizontally scrollable board columns.
+- Task status can also be changed through the task dialog.
 
-## Expanding the ESLint configuration
+## Technology
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+- React and TypeScript
+- Vite
+- Supabase Auth and PostgreSQL
+- @dnd-kit/core
+- CSS
+- Vercel
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## Run locally
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+Use Node.js 24 LTS and npm.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+1. Clone the repository:
 
+   ```bash
+   git clone https://github.com/danielnsala/task-board-assessment.git
+   cd task-board-assessment
+   ```
+
+2. Install dependencies:
+
+   ```bash
+   npm ci
+   ```
+
+3. Create a free Supabase project.
+
+4. Enable anonymous sign-ins in Supabase Authentication settings.
+
+5. Run `supabase/schema.sql` once in the SQL Editor of the new project.
+   This creates the tasks table, constraints, index, trigger, and ownership policies.
+
+6. Copy `.env.example` to `.env.local` and fill in:
+
+   ```env
+   VITE_SUPABASE_URL=your_project_url
+   VITE_SUPABASE_PUBLISHABLE_KEY=your_publishable_or_legacy_anon_key
+   ```
+
+   Use a frontend-safe publishable or legacy anon key.
+   Never use a secret or service-role key in the frontend.
+
+7. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+   Open the local URL printed in the terminal.
+
+## Production build
+
+```bash
+npm run build
+npm run preview
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+The production build is generated in `dist`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Database
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+The complete schema is in `supabase/schema.sql`.
 
+The `tasks` table stores:
+
+| Field | Purpose |
+| --- | --- |
+| id | UUID primary key |
+| user_id | Owner, referencing Supabase Auth |
+| title | Required, trimmed, 1–200 characters |
+| description | Optional text, up to 5,000 characters |
+| status | todo, in_progress, in_review, or done |
+| priority | low, normal, or high |
+| due_date | Optional calendar date |
+| created_at | Creation timestamp |
+| updated_at | Last modification timestamp |
+
+The database defaults ownership to the authenticated user.
+A trigger maintains timestamps and preserves existing task identity and ownership.
+
+## Security
+
+Row Level Security limits task access to the authenticated owner.
+
+- Owners can create, read, update, and delete their tasks.
+- Other guests cannot read or modify those tasks.
+- Guests cannot create tasks under another user's ownership.
+- Unauthenticated visitors have no task-table access.
+
+Frontend environment variables are included in the browser bundle.
+The publishable key is not a substitute for authorization; RLS enforces access.
+
+`.env.local` is excluded from Git.
+
+## Ownership verification
+
+Run against a configured Supabase project:
+
+```bash
+node --env-file=.env.local scripts/check-rls.mjs
 ```
+
+The script checks owner access, cross-guest read/update/delete prevention,
+spoofed ownership rejection, unauthenticated access rejection, and ownership
+preservation.
+
+It creates two anonymous accounts and temporary tasks.
+The temporary tasks are cleaned up; the anonymous accounts remain.
+
+## Design decisions
+
+- A restrained green palette, consistent spacing, and distinct column indicators
+  create a calm workspace with a clear visual hierarchy.
+- Drag handles separate moving a task from opening its details.
+- A shared dialog handles creation and editing.
+- Failed saves preserve form input.
+- Status changes update immediately and roll back if the database request fails.
+- Writes are serialized to avoid overlapping mutations within the workspace.
+- The frontend calls Supabase directly, avoiding an unnecessary custom API.
+- Date indicators compare local calendar days.
+
+## Validation performed
+
+- Production build.
+- Task creation, editing, deletion, and status changes.
+- Persistence after refreshing.
+- Search and priority filtering.
+- Date indicators and summary counts.
+- Guest separation in normal and private browser windows.
+- Direct database ownership checks.
+- Basic deployed-app creation, dragging, persistence, and guest separation.
+
+## Tradeoffs and limitations
+
+- Guest identity is stored in the browser. Clearing storage or losing the
+  anonymous session can remove access to the board.
+- Tasks use creation order within columns; custom ordering is not implemented.
+- Updates appear on drop. Other tabs do not receive real-time database updates;
+  use Refresh to load their changes.
+- Date indicators update when the interface renders; there is no midnight timer.
+- Automated UI coverage and comprehensive accessibility testing are not included.
+- Team members, comments, labels, and activity history are not implemented.
+
+## Future improvements
+
+- Persistent accounts and recovery of guest workspaces.
+- Owner-scoped team members, labels, comments, and task activity.
+- Custom card ordering and real-time synchronization.
+- Broader automated UI and accessibility testing.
+- Additional anonymous-sign-in abuse protection for a larger public launch.
+
+## Deployment
+
+Import the GitHub repository into Vercel with:
+
+- Framework: Vite
+- Build command: npm run build
+- Output directory: dist
+
+Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY before building.
+Redeploy after changing these environment variables.
