@@ -6,11 +6,9 @@ export interface DueDateInfo {
 }
 
 function calendarDayNumber(date: Date): number {
-  return Date.UTC(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate(),
-  ) / 86_400_000
+  return (
+    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000
+  )
 }
 
 export function getDueDateInfo(

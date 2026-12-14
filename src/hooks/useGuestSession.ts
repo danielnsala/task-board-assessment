@@ -74,8 +74,7 @@ export function useGuestSession() {
         setState({
           status: 'error',
           session: null,
-          error:
-            'Your guest session ended. Retry to start a new guest board.',
+          error: 'Your guest session ended. Retry to start a new guest board.',
         })
       }
     })

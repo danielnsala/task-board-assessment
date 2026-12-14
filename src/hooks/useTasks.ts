@@ -28,17 +28,14 @@ export function useTasks() {
   const loadVersion = useRef(0)
   const tasksRef = useRef<Task[]>([])
 
-  const replaceTasks = useCallback(
-    (change: (current: Task[]) => Task[]) => {
-      const next = change(tasksRef.current)
-      tasksRef.current = next
+  const replaceTasks = useCallback((change: (current: Task[]) => Task[]) => {
+    const next = change(tasksRef.current)
+    tasksRef.current = next
 
-      if (mounted.current) {
-        setTasks(next)
-      }
-    },
-    [],
-  )
+    if (mounted.current) {
+      setTasks(next)
+    }
+  }, [])
 
   const clearError = useCallback(() => {
     setError(null)
@@ -147,9 +144,7 @@ export function useTasks() {
         await deleteTask(id)
 
         if (mounted.current) {
-          replaceTasks((current) =>
-            current.filter((task) => task.id !== id),
-          )
+          replaceTasks((current) => current.filter((task) => task.id !== id))
         }
       }),
     [replaceTasks, runMutation],
@@ -165,9 +160,7 @@ export function useTasks() {
       return runMutation(async () => {
         // Move immediately so dragging feels responsive.
         replaceTasks((current) =>
-          current.map((task) =>
-            task.id === id ? { ...task, status } : task,
-          ),
+          current.map((task) => (task.id === id ? { ...task, status } : task)),
         )
 
         try {

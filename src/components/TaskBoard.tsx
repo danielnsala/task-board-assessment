@@ -53,9 +53,7 @@ export function TaskBoard({
 
     if (!destination) return
 
-    const task = tasks.find(
-      (item) => item.id === String(event.active.id),
-    )
+    const task = tasks.find((item) => item.id === String(event.active.id))
 
     if (!task || task.status === destination.id) return
 

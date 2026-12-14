@@ -35,6 +35,8 @@ export interface Task {
   status: TaskStatus
   priority: TaskPriority
   due_date: string | null
+  assignee_id: string | null
+  label_ids: string[]
   created_at: string
   updated_at: string
 }
@@ -42,9 +44,30 @@ export interface Task {
 // Only these fields may be supplied by the task form.
 // IDs, ownership, and timestamps are managed separately.
 export interface TaskInput {
+  assignee_id: string | null
+  label_ids: string[]
   title: string
   description: string
   status: TaskStatus
   priority: TaskPriority
   due_date: string | null
+}
+export interface WorkspaceItem {
+  id: string
+  user_id: string
+  name: string
+  color: string
+  created_at: string
+}
+export interface TaskComment {
+  id: string
+  task_id: string
+  body: string
+  created_at: string
+}
+export interface TaskActivity {
+  id: string
+  task_id: string
+  message: string
+  created_at: string
 }

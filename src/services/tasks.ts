@@ -1,16 +1,15 @@
 import { supabase } from '../lib/supabase'
-import {
-  TASK_PRIORITIES,
-  TASK_STATUSES,
-} from '../types/task'
-import type {
-  Task,
-  TaskInput,
-  TaskStatus,
-} from '../types/task'
+import { TASK_PRIORITIES, TASK_STATUSES } from '../types/task'
+import type { Task, TaskInput, TaskStatus } from '../types/task'
 
 const TASK_FIELDS =
-  'id,user_id,title,description,status,priority,due_date,created_at,updated_at'
+  'id,user_id,title,description,status,priority,due_date,assignee_id,created_at,updated_at,task_labels(label_id)'
+
+type TaskRow = Omit<Task, 'label_ids'> & { task_labels: { label_id: string }[] }
+function fromRow(row: TaskRow): Task {
+  const { task_labels, ...task } = row
+  return { ...task, label_ids: task_labels.map((link) => link.label_id) }
+}
 
 function validateTask(input: TaskInput): TaskInput {
   const title = input.title.trim()
@@ -57,58 +56,36 @@ export async function fetchTasks(): Promise<Task[]> {
     .select(TASK_FIELDS)
     .order('created_at', { ascending: false })
     .order('id', { ascending: true })
-    .returns<Task[]>()
+    .returns<TaskRow[]>()
 
   if (error) {
     throw new Error(`Unable to load tasks: ${error.message}`)
   }
 
-  return data ?? []
+  return (data ?? []).map(fromRow)
 }
 
-export async function createTask(input: TaskInput): Promise<Task> {
-  const values = validateTask(input)
-
-  // user_id defaults to auth.uid() in the database.
-  const { data, error } = await supabase
-    .from('tasks')
-    .insert(values)
-    .select(TASK_FIELDS)
-    .returns<Task[]>()
-    .single()
-
-  if (error) {
-    throw new Error(`Unable to create the task: ${error.message}`)
-  }
-
-  return data
+async function saveTask(id: string | null, input: TaskInput): Promise<Task> {
+  const { label_ids, ...values } = validateTask(input)
+  const { data, error } = await supabase.rpc('save_task', {
+    p_id: id,
+    p_task: values,
+    p_label_ids: label_ids,
+  })
+  if (error) throw new Error(`Unable to save task: ${error.message}`)
+  if (!data) throw new Error('No saved task returned.')
+  return data as Task
 }
 
-export async function updateTask(
-  id: string,
-  input: TaskInput,
-): Promise<Task> {
-  const values = validateTask(input)
-
-  const { data, error } = await supabase
-    .from('tasks')
-    .update(values)
-    .eq('id', id)
-    .select(TASK_FIELDS)
-    .returns<Task[]>()
-    .single()
-
-  if (error) {
-    throw new Error(`Unable to update the task: ${error.message}`)
-  }
-
-  return data
+export function createTask(input: TaskInput): Promise<Task> {
+  return saveTask(null, input)
 }
 
-export async function moveTask(
-  id: string,
-  status: TaskStatus,
-): Promise<Task> {
+export function updateTask(id: string, input: TaskInput): Promise<Task> {
+  return saveTask(id, input)
+}
+
+export async function moveTask(id: string, status: TaskStatus): Promise<Task> {
   if (!TASK_STATUSES.includes(status)) {
     throw new Error('Please select a valid status.')
   }
@@ -119,14 +96,14 @@ export async function moveTask(
     .update({ status })
     .eq('id', id)
     .select(TASK_FIELDS)
-    .returns<Task[]>()
+    .returns<TaskRow[]>()
     .single()
 
   if (error) {
     throw new Error(`Unable to move the task: ${error.message}`)
   }
 
-  return data
+  return fromRow(data)
 }
 
 export async function deleteTask(id: string): Promise<void> {

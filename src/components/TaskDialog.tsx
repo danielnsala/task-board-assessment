@@ -1,16 +1,9 @@
+import { TaskDiscussion } from './TaskDiscussion'
+import { useWorkspaceCatalog } from './CatalogContext'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import {
-  BOARD_COLUMNS,
-  PRIORITY_LABELS,
-  TASK_PRIORITIES,
-} from '../types/task'
-import type {
-  Task,
-  TaskInput,
-  TaskPriority,
-  TaskStatus,
-} from '../types/task'
+import { BOARD_COLUMNS, PRIORITY_LABELS, TASK_PRIORITIES } from '../types/task'
+import type { Task, TaskInput, TaskPriority, TaskStatus } from '../types/task'
 
 interface TaskDialogProps {
   task?: Task
@@ -35,6 +28,10 @@ export function TaskDialog({
   const headingId = useId()
   const errorId = useId()
 
+  const { labels, members } = useWorkspaceCatalog()
+  const [assigneeId, setAssigneeId] = useState(task?.assignee_id ?? '')
+  const [labelIds, setLabelIds] = useState<string[]>(task?.label_ids ?? [])
+  const [discussionBusy, setDiscussionBusy] = useState(false)
   const [title, setTitle] = useState(task?.title ?? '')
   const [description, setDescription] = useState(task?.description ?? '')
   const [status, setStatus] = useState<TaskStatus>(
@@ -48,7 +45,7 @@ export function TaskDialog({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
 
-  const disabled = isSaving || busy
+  const disabled = isSaving || busy || discussionBusy
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -61,10 +58,7 @@ export function TaskDialog({
     return () => {
       dialog.close()
 
-      if (
-        previousFocus instanceof HTMLElement &&
-        previousFocus.isConnected
-      ) {
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
         previousFocus.focus()
       }
     }
@@ -97,6 +91,8 @@ export function TaskDialog({
         status,
         priority,
         due_date: dueDate || null,
+        assignee_id: assigneeId || null,
+        label_ids: labelIds,
       })
 
       if (saved) {
@@ -162,9 +158,7 @@ export function TaskDialog({
             <p className="eyebrow">
               {task ? 'Task details' : 'Make room for your next idea'}
             </p>
-            <h2 id={headingId}>
-              {task ? 'Edit task' : 'Create a task'}
-            </h2>
+            <h2 id={headingId}>{task ? 'Edit task' : 'Create a task'}</h2>
           </div>
 
           <button
@@ -246,6 +240,56 @@ export function TaskDialog({
               onChange={(event) => setDueDate(event.target.value)}
             />
           </label>
+          <label>
+            Assignee
+            <select
+              value={assigneeId}
+              onChange={(event) => setAssigneeId(event.target.value)}
+            >
+              <option value="">Unassigned</option>
+              {members.map((member) => (
+                <option key={member.id} value={member.id}>
+                  {member.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="label-picker">
+            <p>
+              Labels <small>Choose up to 20</small>
+            </p>
+            {labels.length ? (
+              <div>
+                {labels.map((label) => (
+                  <label className="label-choice" key={label.id}>
+                    <input
+                      type="checkbox"
+                      checked={labelIds.includes(label.id)}
+                      disabled={
+                        disabled ||
+                        (!labelIds.includes(label.id) && labelIds.length >= 20)
+                      }
+                      onChange={(event) =>
+                        setLabelIds((current) =>
+                          event.target.checked
+                            ? [...current, label.id]
+                            : current.filter((id) => id !== label.id),
+                        )
+                      }
+                    />
+                    <span
+                      className="label-dot"
+                      style={{ backgroundColor: label.color }}
+                      aria-hidden="true"
+                    />
+                    {label.name}
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <small>Create labels using Manage labels on your board.</small>
+            )}
+          </div>
         </fieldset>
 
         {error && (
@@ -318,6 +362,13 @@ export function TaskDialog({
           </div>
         </footer>
       </form>
+      {task && (
+        <TaskDiscussion
+          taskId={task.id}
+          disabled={isSaving || busy}
+          onBusyChange={setDiscussionBusy}
+        />
+      )}
     </dialog>
   )
 }

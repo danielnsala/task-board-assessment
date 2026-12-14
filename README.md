@@ -13,7 +13,11 @@ https://task-board-assessment-ashen.vercel.app/
 - Drag tasks between columns to change their status.
 - Create, edit, and delete tasks.
 - Task descriptions, priorities, and optional due dates.
-- Search by title and filter by priority.
+- Search by title and filter by priority, label, or assignee.
+- Create, rename, recolor, and remove owner-scoped labels and team-member records.
+- Multiple labels per task and one assignee, with colored initials on cards.
+- Timestamped task comments and database-generated activity history.
+- Atomic task-and-label saves via a security-invoker database function.
 - Due-today, due-soon, and overdue indicators.
 - Total, completed, and overdue counts with a completion percentage.
 - Anonymous authentication with persistent browser sessions.
@@ -165,12 +169,16 @@ The temporary tasks are cleaned up; the anonymous accounts remain.
   use Refresh to load their changes.
 - Date indicators update when the interface renders; there is no midnight timer.
 - Automated UI coverage and comprehensive accessibility testing are not included.
-- Team members, comments, labels, and activity history are not implemented.
+- Team members are private assignee records, not login accounts or invitations.
+- Each task has one assignee; multiple assignees are not implemented.
+- Comments are append-only in the interface and are attributed to the guest.
+- Activity starts when the migration is installed; earlier changes are not reconstructed.
+- History is task-scoped and is removed when a task is deleted.
 
 ## Future improvements
 
 - Persistent accounts and recovery of guest workspaces.
-- Owner-scoped team members, labels, comments, and task activity.
+- Real multi-user boards, invitations, and shared-board authorization.
 - Custom card ordering and real-time synchronization.
 - Broader automated UI and accessibility testing.
 - Additional anonymous-sign-in abuse protection for a larger public launch.
@@ -185,3 +193,32 @@ Import the GitHub repository into Vercel with:
 
 Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY before building.
 Redeploy after changing these environment variables.
+
+## Extras database migration
+
+For an existing project where the original schema has already been run, execute
+`supabase/migrations/002_board_extras.sql` **once** in Supabase SQL Editor.
+Do not rerun `supabase/schema.sql` on that existing project.
+For a fresh project, run the complete `supabase/schema.sql` once; it includes the extension.
+
+The migration adds `team_members`, `labels`, `task_labels`, `comments`, and
+`task_activity`, plus an optional assignee on tasks. Composite foreign keys ensure
+that tasks, labels, assignees, and comments belong to the same guest. Catalog ownership
+and identity cannot be changed through the client. Activity is written by trigger-only
+database functions, with a fixed search path; browser clients have read access only.
+The `save_task` RPC runs with caller permissions and commits task and label changes
+in one transaction. Removing a member unassigns tasks; removing a label removes its links.
+
+Run both live-project verification scripts after installation:
+
+```bash
+node --env-file=.env.local scripts/check-rls.mjs
+node --env-file=.env.local scripts/check-extras-rls.mjs
+```
+
+Each script creates two anonymous accounts and cleans up its temporary records.
+The accounts remain. Local PostgreSQL checks covered the additive migration,
+atomic saves, owner isolation, invalid cross-owner references, activity permissions,
+rollback, and deletion cascades. TypeScript production build and ESLint also passed.
+The added features still require acceptance testing against the configured Supabase
+project and in the deployed browser before they are considered submission-verified.
